@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { ButtonItem, PanelSection, PanelSectionRow, TextField, ToggleField } from "@decky/ui";
+import { PanelSection, PanelSectionRow, TextField, ToggleField } from "@decky/ui";
+import { FaEraser, FaSave, FaTimes } from "react-icons/fa";
 import type { Settings } from "../types";
+import { MiniButton } from "./Common";
 
 export function SettingsPanel({ initial, onSave, onClose }: {
   initial: Settings;
@@ -47,14 +49,18 @@ export function SettingsPanel({ initial, onSave, onClose }: {
           />
         </PanelSectionRow>
         <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            label="Use automatic discovery"
-            description="Clear both connection overrides and reconnect using Syncthing's local config.xml."
-            onClick={() => setSettings((current) => ({ ...current, serverUrl: "", apiKey: "" }))}
-          >
-            Clear
-          </ButtonItem>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
+            <div style={{ flex: 1 }}>
+              <div>Use automatic discovery</div>
+              <div style={{ fontSize: 12, opacity: 0.65 }}>Clear both overrides and use Syncthing's local config.xml.</div>
+            </div>
+            <MiniButton
+              label="Clear connection overrides"
+              onClick={() => setSettings((current) => ({ ...current, serverUrl: "", apiKey: "" }))}
+            >
+              <FaEraser />
+            </MiniButton>
+          </div>
         </PanelSectionRow>
       </PanelSection>
 
@@ -105,12 +111,12 @@ export function SettingsPanel({ initial, onSave, onClose }: {
 
       <PanelSection>
         <PanelSectionRow>
-          <ButtonItem disabled={saving} onClick={() => void save()}>
-            {saving ? "Saving…" : "Save and reconnect"}
-          </ButtonItem>
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <ButtonItem disabled={saving} onClick={onClose}>Cancel</ButtonItem>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, width: "100%" }}>
+            <MiniButton label="Cancel" disabled={saving} onClick={onClose}><FaTimes /></MiniButton>
+            <MiniButton label="Save and reconnect" disabled={saving} onClick={() => void save()}>
+              <FaSave className={saving ? "stm-pulse" : undefined} />
+            </MiniButton>
+          </div>
         </PanelSectionRow>
       </PanelSection>
     </div>

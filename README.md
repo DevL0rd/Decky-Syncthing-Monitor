@@ -3,10 +3,9 @@
 A controller-friendly Decky Loader plugin for monitoring and controlling a
 local or remote Syncthing instance from the Quick Access menu.
 
-This is the independent Decky counterpart to Linux Syncthing Monitor. It has
-its own Python backend and does not install a daemon or modify the Plasma
-widget. The backend runs whenever Decky Loader is running, including while the
-plugin panel is closed.
+Its Python backend runs whenever Decky Loader is running, including while the
+plugin panel is closed. It connects directly to Syncthing and does not install
+a separate daemon or system service.
 
 ## Features
 
@@ -29,6 +28,13 @@ plugin panel is closed.
 - Manual server and API-key overrides for nonstandard or remote instances
 - One-click access to the Syncthing web interface
 - Syncthing REST and event-stream updates while Decky Loader is active
+
+The monitor is event-driven. It keeps Syncthing's normal and disk event
+long-polls open concurrently, applies direct state changes, coalesces related
+refreshes for 100 milliseconds, detects missed event IDs, and falls back to a
+full refresh only after a gap, unknown event, reconnect, or the lightweight
+periodic safety check. The plugin-list status dot updates from the same state
+machine and uses distinct syncing and ten-second completion pulses.
 
 ## Requirements
 
@@ -82,4 +88,3 @@ notification preferences.
 ## License
 
 GPL-3.0-or-later.
-

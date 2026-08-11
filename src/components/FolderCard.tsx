@@ -55,10 +55,10 @@ export function FolderCard({ folder, devices, myId, expanded, onToggle, onOpen, 
           <div onClick={(event) => event.stopPropagation()}>
             <div style={separatorStyle} />
             <div style={{ display: "flex", gap: 5, marginBottom: 7 }}>
-              <MiniButton onClick={onOpen}><FaFolderOpen />&nbsp; Open</MiniButton>
-              <MiniButton onClick={onRescan} disabled={Boolean(folder.paused)}><FaRedo />&nbsp; Rescan</MiniButton>
-              <MiniButton onClick={onPause}>
-                {folder.paused ? <FaPlay /> : <FaPause />}&nbsp; {folder.paused ? "Resume" : "Pause"}
+              <MiniButton label="Open folder" onClick={onOpen}><FaFolderOpen /></MiniButton>
+              <MiniButton label="Rescan folder" onClick={onRescan} disabled={Boolean(folder.paused)}><FaRedo /></MiniButton>
+              <MiniButton label={folder.paused ? "Resume folder" : "Pause folder"} onClick={onPause}>
+                {folder.paused ? <FaPlay /> : <FaPause />}
               </MiniButton>
             </div>
             <DetailRow label="Path" value={folder.path ?? ""} />
@@ -108,4 +108,3 @@ export function FolderCard({ folder, devices, myId, expanded, onToggle, onOpen, 
     </Focusable>
   );
 }
-

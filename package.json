@@ -10,6 +10,10 @@
   },
   "author": "DevL0rd",
   "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DevL0rd/Decky-Syncthing-Monitor.git"
+  },
   "devDependencies": {
     "@decky/rollup": "^1.0.2",
     "@decky/ui": "^4.11.0",

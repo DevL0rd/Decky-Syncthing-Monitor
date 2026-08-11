@@ -102,14 +102,16 @@ export function DetailRow({ label, value, visible = true }: { label: string; val
   );
 }
 
-export function MiniButton({ children, onClick, disabled = false, style }: {
+export function MiniButton({ children, label, onClick, disabled = false, style }: {
   children: ReactNode;
+  label: string;
   onClick: () => void;
   disabled?: boolean;
   style?: CSSProperties;
 }) {
   return (
     <DialogButton
+      aria-label={label}
       disabled={disabled}
       onClick={(event) => {
         event.stopPropagation();
@@ -117,7 +119,9 @@ export function MiniButton({ children, onClick, disabled = false, style }: {
       }}
       style={{ minWidth: 34, padding: "5px 8px", display: "inline-flex", justifyContent: "center", ...style }}
     >
-      {children}
+      <span title={label} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+        {children}
+      </span>
     </DialogButton>
   );
 }
@@ -140,4 +144,3 @@ export function Card({ children, active = false, onClick }: { children: ReactNod
 }
 
 export const separatorStyle: CSSProperties = { height: 1, background: colors.separator, margin: "7px 0" };
-

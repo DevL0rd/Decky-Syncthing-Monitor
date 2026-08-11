@@ -26,6 +26,7 @@ class SyncthingMonitor:
         self.emit = emit
         self.logger = logger
         self.worker: asyncio.Task[None] | None = None
+        self.connected_tasks: set[asyncio.Task[None]] = set()
         self.client: SyncthingClient | None = None
         self.revision = 0
         self.base_url = ""
@@ -61,24 +62,47 @@ class SyncthingMonitor:
         self.offline_baseline_ready = False
         self.offline_states: dict[str, bool] = {}
         self.recent_failures: dict[str, float] = {}
+        self.completion_pulse_pending = False
         self.completion_pulse_until = 0.0
+        self.event_queue: asyncio.Queue[tuple[bool, list[dict[str, Any]]]] | None = None
 
     async def start(self) -> None:
         if self.worker is None or self.worker.done():
             self.worker = asyncio.create_task(self._run(), name="syncthing-monitor")
 
-    async def stop(self) -> None:
-        if self.worker is None:
-            return
-        self.worker.cancel()
-        try:
-            await self.worker
-        except asyncio.CancelledError:
-            pass
+    def cancel(self) -> asyncio.Task[None] | None:
+        worker = self.worker
         self.worker = None
+        for task in self.connected_tasks:
+            task.cancel()
+        if worker is not None:
+            worker.cancel()
+        return worker
+
+    async def stop(self) -> None:
+        worker = self.cancel()
+        client = self.client
+        self.client = None
+        close_task = asyncio.create_task(client.close()) if client is not None else None
+        # Give cancellation callbacks two loop turns. Avoid waiting on network
+        # transports here because Decky closes the plugin loop after _unload.
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        if worker is not None and worker.done():
+            try:
+                worker.result()
+            except asyncio.CancelledError:
+                pass
+        elif worker is not None:
+            self.logger.warning("Syncthing monitor cancellation is still settling")
+        if close_task is not None and close_task.done():
+            close_task.result()
 
     async def restart(self) -> None:
-        await self.stop()
+        old_client = self.client
+        self.cancel()
+        if old_client is not None:
+            asyncio.create_task(old_client.close(), name="syncthing-client-close")
         self.client = None
         self.reachable = False
         self.sync_tracking_ready = False
@@ -86,6 +110,8 @@ class SyncthingMonitor:
         self.offline_baseline_ready = False
         self.offline_states = {}
         self.remote_download_activity = set()
+        self.completion_pulse_pending = False
+        self.completion_pulse_until = 0.0
         await self.start()
 
     def snapshot(self) -> dict[str, Any]:
@@ -117,6 +143,8 @@ class SyncthingMonitor:
                     await self._publish()
                     await asyncio.sleep(2)
                     continue
+                if self.client is not None:
+                    await self.client.close()
                 self.client = SyncthingClient(self.base_url, self.api_key)
                 await self.refresh_all()
                 self.setup_error = ""
@@ -131,6 +159,7 @@ class SyncthingMonitor:
             except SyncthingError as error:
                 self.reachable = False
                 self.last_error = str(error)
+                self.remote_download_activity = set()
                 await self._publish()
                 await asyncio.sleep(1)
             except Exception as error:
@@ -155,19 +184,54 @@ class SyncthingMonitor:
         return True
 
     async def _run_connected(self) -> None:
+        event_queue: asyncio.Queue[tuple[bool, list[dict[str, Any]]]] = asyncio.Queue()
+        self.event_queue = event_queue
         tasks = [
-            asyncio.create_task(self._event_loop(False), name="syncthing-events"),
-            asyncio.create_task(self._event_loop(True), name="syncthing-disk-events"),
+            asyncio.create_task(self._event_loop(False, event_queue), name="syncthing-events"),
+            asyncio.create_task(self._event_loop(True, event_queue), name="syncthing-disk-events"),
+            asyncio.create_task(self._event_processor(event_queue), name="syncthing-event-refresh"),
             asyncio.create_task(self._periodic_loop(), name="syncthing-periodic"),
         ]
-        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
-        for task in pending:
-            task.cancel()
-        await asyncio.gather(*pending, return_exceptions=True)
-        for task in done:
-            exception = task.exception()
-            if exception:
-                raise exception
+        connected_tasks = set(tasks)
+        self.connected_tasks = connected_tasks
+        try:
+            done, _pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
+            for task in done:
+                if task.cancelled():
+                    raise asyncio.CancelledError
+                exception = task.exception()
+                if exception:
+                    raise exception
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            if self.connected_tasks is connected_tasks:
+                self.connected_tasks = set()
+            if self.event_queue is event_queue:
+                self.event_queue = None
+
+    async def _event_processor(
+        self,
+        event_queue: asyncio.Queue[tuple[bool, list[dict[str, Any]]]],
+    ) -> None:
+        while True:
+            gap, events = await event_queue.get()
+            await asyncio.sleep(0.1)
+            combined = list(events)
+            while True:
+                try:
+                    next_gap, next_events = event_queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    break
+                gap = gap or next_gap
+                combined.extend(next_events)
+            if gap:
+                self.remote_download_activity = set()
+                await self.refresh_all()
+            elif combined:
+                await self._handle_events(combined)
+            await self._publish()
 
     async def _api(self, method: str, path: str, payload: Any = None, timeout: float = 15) -> Any:
         if self.client is None:
@@ -289,7 +353,11 @@ class SyncthingMonitor:
             self.folder_need_loading.discard(folder_id)
             await self._publish()
 
-    async def _event_loop(self, disk: bool) -> None:
+    async def _event_loop(
+        self,
+        disk: bool,
+        event_queue: asyncio.Queue[tuple[bool, list[dict[str, Any]]]],
+    ) -> None:
         endpoint = "/rest/events/disk" if disk else "/rest/events"
         limit = 1 if disk else 256
         events = await self._api("GET", f"{endpoint}?since=0&limit={limit}&timeout=0", timeout=15)
@@ -307,11 +375,9 @@ class SyncthingMonitor:
                 gap = any(cursor > 0 and int(event.get("id", 0) or 0) > cursor + index + 1 for index, event in enumerate(events))
                 cursor = max(cursor, *(int(event.get("id", 0) or 0) for event in events))
                 if gap:
-                    self.remote_download_activity = set()
-                    await self.refresh_all()
+                    await event_queue.put((True, []))
                 else:
-                    await self._handle_events(events)
-                await self._publish()
+                    await event_queue.put((False, events))
 
     def _restore_remote_activity(self, events: list[dict[str, Any]]) -> None:
         self.remote_download_activity = set()
@@ -357,7 +423,7 @@ class SyncthingMonitor:
                     self.folder_status[folder_id] = {**self.folder_status[folder_id], "state": data["to"]}
                     folders.add(folder_id)
                 if data.get("from") and data.get("from") != "idle" and data.get("to") == "idle":
-                    self.completion_pulse_until = time.time() + 10
+                    self._mark_work_completed()
             elif event_type == "DownloadProgress":
                 folders.update(str(value) for value in data.keys())
                 refresh_stats = True
@@ -509,7 +575,7 @@ class SyncthingMonitor:
         if data.get("state"):
             self.remote_download_activity.add((device, folder))
         if notify_completion and had_activity and not self.remote_download_activity:
-            self.completion_pulse_until = time.time() + 10
+            self._mark_work_completed()
 
     def _clear_remote_activity(self, device: str, folder: str) -> None:
         self.remote_download_activity = {
@@ -534,7 +600,7 @@ class SyncthingMonitor:
         if not self.sync_was_active:
             return
         self.sync_was_active = False
-        self.completion_pulse_until = time.time() + 10
+        self._mark_work_completed()
         self.settings["lastSuccessfulSync"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         self.store.save(self.settings)
         if notify and self.settings.get("notifySyncComplete"):
@@ -588,7 +654,38 @@ class SyncthingMonitor:
     async def _notify(self, title: str, body: str, urgent: bool) -> None:
         await self.emit("syncthing_notification", {"title": title, "body": body, "urgent": urgent})
 
+    def _work_active(self) -> bool:
+        if self.remote_download_activity:
+            return True
+        for folder in self.folders:
+            folder_id = str(folder.get("id", ""))
+            if folder_state(folder, self.folder_status.get(folder_id, {})) == "busy":
+                return True
+        return False
+
+    def _mark_work_completed(self) -> None:
+        overall = build_snapshot(self)["overallState"]
+        if overall in ("error", "offline", "setup", "paused"):
+            return
+        self.completion_pulse_pending = True
+        self._update_completion_pulse()
+
+    def _update_completion_pulse(self) -> None:
+        overall = build_snapshot(self)["overallState"]
+        if overall in ("error", "offline", "setup", "paused"):
+            self.completion_pulse_pending = False
+            self.completion_pulse_until = 0.0
+            return
+        if self._work_active():
+            if self.completion_pulse_until > time.time():
+                self.completion_pulse_until = 0.0
+            return
+        if self.completion_pulse_pending and overall == "ok":
+            self.completion_pulse_pending = False
+            self.completion_pulse_until = time.time() + 10
+
     async def _publish(self) -> None:
+        self._update_completion_pulse()
         self.revision += 1
         await self.emit("syncthing_state", self.snapshot())
 

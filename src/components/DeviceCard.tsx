@@ -44,8 +44,8 @@ export function DeviceCard({ device, expanded, onToggle, onPause }: {
           <div onClick={(event) => event.stopPropagation()}>
             <div style={separatorStyle} />
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 5 }}>
-              <MiniButton onClick={onPause}>
-                {device.paused ? <FaPlay /> : <FaPause />}&nbsp; {device.paused ? "Resume" : "Pause"}
+              <MiniButton label={device.paused ? "Resume device" : "Pause device"} onClick={onPause}>
+                {device.paused ? <FaPlay /> : <FaPause />}
               </MiniButton>
             </div>
             <DetailRow
@@ -76,4 +76,3 @@ export function DeviceCard({ device, expanded, onToggle, onPause }: {
     </Focusable>
   );
 }
-

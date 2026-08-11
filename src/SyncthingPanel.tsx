@@ -3,7 +3,7 @@ import { toaster } from "@decky/api";
 import { ConfirmModal, Navigation, showModal } from "@decky/ui";
 import {
   FaBell, FaCheck, FaCog, FaDatabase, FaDownload, FaExclamationTriangle, FaGlobe,
-  FaPause, FaPlay, FaRedo, FaSync, FaUpload, FaUserPlus,
+  FaPause, FaPlay, FaRedo, FaSync, FaTimes, FaUpload, FaUserPlus,
 } from "react-icons/fa";
 import {
   getSettings, loadFolderNeed, openFolder, refreshNow, rescanAll, rescanFolder,
@@ -83,8 +83,8 @@ export function SyncthingPanel() {
       <ConfirmModal
         strTitle="Pause all Syncthing devices?"
         strDescription="This stops every remote-device connection until you resume them."
-        strOKButtonText="Pause all"
-        strCancelButtonText="Cancel"
+        strOKButtonText={<span title="Pause all devices"><FaPause /></span>}
+        strCancelButtonText={<span title="Cancel"><FaTimes /></span>}
         bDestructiveWarning
         onOK={() => void run("all", () => setAllPaused(true))}
       />,
@@ -118,7 +118,6 @@ export function SyncthingPanel() {
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "5px 10px 8px" }}>
         <StatusIcon
           state={snapshot.overallState}
-          pulse={snapshot.overallState === "syncing" || snapshot.completionPulseActive}
           size={34}
         />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -138,15 +137,16 @@ export function SyncthingPanel() {
         </div>
         <div style={{ display: "flex", gap: 4 }}>
           <MiniButton
+            label={snapshot.summary.allDevicesPaused ? "Resume all devices" : "Pause all devices"}
             disabled={!snapshot.reachable || snapshot.devices.length === 0 || Boolean(pending)}
             onClick={pauseAll}
           >
             {snapshot.summary.allDevicesPaused ? <FaPlay /> : <FaPause />}
           </MiniButton>
-          <MiniButton disabled={!snapshot.baseUrl} onClick={() => Navigation.NavigateToExternalWeb(snapshot.baseUrl)}>
+          <MiniButton label="Open Syncthing web interface" disabled={!snapshot.baseUrl} onClick={() => Navigation.NavigateToExternalWeb(snapshot.baseUrl)}>
             <FaGlobe />
           </MiniButton>
-          <MiniButton onClick={() => void showSettings()}><FaCog /></MiniButton>
+          <MiniButton label="Settings" onClick={() => void showSettings()}><FaCog /></MiniButton>
         </div>
       </div>
 
@@ -171,7 +171,7 @@ export function SyncthingPanel() {
           {snapshot.setupError || snapshot.lastError}
           {snapshot.baseUrl && (
             <div style={{ marginTop: 7 }}>
-              <MiniButton disabled={Boolean(pending)} onClick={() => void run("refresh", refreshNow)}><FaSync />&nbsp; Retry</MiniButton>
+              <MiniButton label="Retry connection" disabled={Boolean(pending)} onClick={() => void run("refresh", refreshNow)}><FaSync /></MiniButton>
             </div>
           )}
         </div>
@@ -204,10 +204,11 @@ export function SyncthingPanel() {
           title="Folders"
           trailing={(
             <MiniButton
+              label="Rescan every folder"
               disabled={!snapshot.reachable || Boolean(pending)}
               onClick={() => void run("rescan-all", rescanAll)}
             >
-              <FaRedo />&nbsp; Rescan all
+              <FaRedo />
             </MiniButton>
           )}
         />

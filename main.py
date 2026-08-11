@@ -32,7 +32,10 @@ class Plugin:
     async def _unload(self) -> None:
         decky.logger.info("Stopping Syncthing Monitor")
         if self.monitor is not None:
-            await self.monitor.stop()
+            # Decky owns final subprocess teardown after this hook. Do not await
+            # long-poll cleanup here or Loader's unload watchdog can be delayed.
+            self.monitor.cancel()
+        decky.logger.info("Stopped Syncthing Monitor")
 
     async def _uninstall(self) -> None:
         decky.logger.info("Uninstalling Syncthing Monitor")
