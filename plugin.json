@@ -1,0 +1,11 @@
+{
+  "name": "Syncthing Monitor",
+  "author": "DevL0rd",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["syncthing", "sync", "utility"],
+    "description": "Monitor and control Syncthing from Decky's Quick Access menu."
+  }
+}
+

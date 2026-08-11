@@ -1,0 +1,2 @@
+"""Syncthing Monitor backend package."""
+
