@@ -24,7 +24,13 @@ export function FolderCard({ folder, devices, myId, expanded, onToggle, onOpen, 
     .map((entry) => devices.find((device) => device.deviceID === entry.deviceID)?.name ?? entry.deviceID.slice(0, 7));
 
   return (
-    <Focusable onActivate={onToggle} onClick={onToggle} flow-children="vertical">
+    <Focusable
+      onActivate={onToggle}
+      onClick={onToggle}
+      flow-children="vertical"
+      focusClassName="stm-card-focused"
+      focusWithinClassName="stm-card-focus-within"
+    >
       <Card active={expanded}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <StatusDot state={folder.state} pulse={folder.state === "busy"} />

@@ -129,6 +129,7 @@ export function MiniButton({ children, label, onClick, disabled = false, style }
 export function Card({ children, active = false, onClick }: { children: ReactNode; active?: boolean; onClick?: () => void }) {
   return (
     <div
+      className="stm-card"
       onClick={onClick}
       style={{
         background: active ? colors.cardActive : colors.card,
@@ -136,6 +137,7 @@ export function Card({ children, active = false, onClick }: { children: ReactNod
         padding: "9px 10px",
         margin: "4px 0",
         border: `1px solid ${active ? "rgba(255,255,255,.12)" : "transparent"}`,
+        transition: "background-color .1s ease-out, box-shadow .1s ease-out, transform .1s ease-out",
       }}
     >
       {children}

@@ -16,7 +16,13 @@ export function DeviceCard({ device, expanded, onToggle, onPause }: {
   const dotState = device.state === "offline" ? "unknown" : device.state;
 
   return (
-    <Focusable onActivate={onToggle} onClick={onToggle} flow-children="vertical">
+    <Focusable
+      onActivate={onToggle}
+      onClick={onToggle}
+      flow-children="vertical"
+      focusClassName="stm-card-focused"
+      focusWithinClassName="stm-card-focus-within"
+    >
       <Card active={expanded}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <StatusDot state={dotState} pulse={device.state === "busy"} />

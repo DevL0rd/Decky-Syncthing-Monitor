@@ -113,6 +113,12 @@ export function SyncthingPanel() {
         @keyframes stmSlide { from { transform: translateX(-100%) } to { transform: translateX(300%) } }
         .stm-pulse { animation: stmPulse 1.5s ease-in-out infinite; }
         .stm-indeterminate { animation: stmSlide 1.25s ease-in-out infinite; }
+        .stm-card-focused > .stm-card,
+        .stm-card-focus-within > .stm-card {
+          background: rgba(255,255,255,.16) !important;
+          box-shadow: inset 0 0 0 2px rgba(255,255,255,.95), 0 2px 8px rgba(0,0,0,.3);
+          transform: translateY(-1px);
+        }
       `}</style>
 
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "5px 10px 8px" }}>
